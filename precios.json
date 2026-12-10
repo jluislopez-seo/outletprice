@@ -1,0 +1,26 @@
+{
+  "actualizado": "2026-12-10 10:03:21 UTC",
+  "productos": [
+    {
+      "id": "ps5-slim",
+      "nombre": "PlayStation 5 Slim Digital",
+      "ofertas": [
+        {
+          "tienda": "MediaMarkt",
+          "url": "https://www.mediamarkt.es/es/product/_consola-sony-ps5-slim-digital-1565460.html",
+          "precio": 528.0
+        },
+        {
+          "tienda": "Amazon",
+          "url": "https://www.amazon.es/dp/B0CLT54ZNZ",
+          "precio": null
+        },
+        {
+          "tienda": "PcComponentes",
+          "url": "https://www.pccomponentes.com/sony-playstation-5-digital-slim",
+          "precio": null
+        }
+      ]
+    }
+  ]
+}
