@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buscador de Precios España</title>
+  <style>
+    :root { --primary: #008080; --bg: #f4f6f8; --card: #ffffff; --text: #1f2937; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+    h1 { margin: 0; font-size: 1.5rem; color: var(--primary); }
+    .box { background: var(--card); padding: 1.25rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 1.5rem; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    input { flex: 1; min-width: 200px; padding: 0.65rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 1rem; }
+    button { background: var(--primary); color: white; border: none; padding: 0.65rem 1.25rem; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button:hover { opacity: 0.9; }
+    .btn-sec { background: #64748b; font-size: 0.85rem; padding: 0.4rem 0.8rem; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    th, td { padding: 0.85rem 1rem; text-align: left; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; font-size: 0.85rem; text-transform: uppercase; color: #475569; }
+    .price { font-weight: 700; color: #059669; font-size: 1.1rem; }
+    .badge { background: #e0f2fe; color: #0369a1; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+    .top-badge { background: #dcfce7; color: #15803d; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Comparador de Precios (Top 25 España)</h1>
+  <button class="btn-sec" onclick="toggleApi()">Configurar API Key</button>
+</header>
+
+<div id="apiBox" class="box hidden">
+  <p style="margin-top:0; font-size:0.9rem;">Introduce tu API Key gratuita de <strong>Serper.dev</strong> (se guarda solo en tu navegador):</p>
+  <div class="row">
+    <input type="password" id="apiKeyInput" placeholder="Pega aquí tu X-API-KEY de Serper.dev">
+    <button onclick="saveApiKey()">Guardar</button>
+  </div>
+</div>
+
+<div class="box">
+  <div class="row">
+    <input type="text" id="queryInput" placeholder="Ej: iPhone 16 128GB, Cecotec Conga, Nintendo Switch..." onkeydown="if(event.key==='Enter') buscar()">
+    <button onclick="buscar()">Buscar mejor precio</button>
+  </div>
+  <label style="display:inline-flex; align-items:center; gap:0.4rem; margin-top:0.75rem; font-size:0.9rem; cursor:pointer;">
+    <input type="checkbox" id="onlyTop25" checked style="min-width:auto;">
+    Mostrar solo las 25 tiendas principales de España
+  </label>
+</div>
+
+<div id="status" style="margin-bottom:1rem; font-weight:500;"></div>
+
+<table id="resultsTable" class="hidden">
+  <thead>
+    <tr>
+      <th>Tienda</th>
+      <th>Producto</th>
+      <th>Precio</th>
+      <th>Enlace</th>
+    </tr>
+  </thead>
+  <tbody id="resultsBody"></tbody>
+</table>
+
+<script>
+  const TOP_25_TIENDAS = [
+    "amazon", "el corte inglés", "carrefour", "pccomponentes", "mediamarkt",
+    "fnac", "miravia", "aliexpress", "ebay", "alcampo", "eroski", "coolmod",
+    "neobyte", "life informatica", "aussar", "worten", "leroy merlin",
+    "ikea", "conforama", "tien21", "milar", "decathlon", "sprinter", "zalando", "ldlc"
+  ];
+
+  function toggleApi() {
+    document.getElementById('apiBox').classList.toggle('hidden');
+  }
+
+  function saveApiKey() {
+    const key = document.getElementById('apiKeyInput').value.trim();
+    if (key) {
+      localStorage.setItem('serper_api_key', key);
+      toggleApi();
+      alert('API Key guardada en este navegador.');
+    }
+  }
+
+  function parsePrice(priceStr) {
+    if (!priceStr) return Infinity;
+    const clean = priceStr.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+    return parseFloat(clean) || Infinity;
+  }
+
+  async function buscar() {
+    const apiKey = localStorage.getItem('serper_api_key');
+    if (!apiKey) {
+      document.getElementById('apiBox').classList.remove('hidden');
+      alert('Primero guarda tu API Key gratuita de Serper.dev');
+      return;
+    }
+
+    const q = document.getElementById('queryInput').value.trim();
+    if (!q) return;
+
+    const status = document.getElementById('status');
+    const table = document.getElementById('resultsTable');
+    const tbody = document.getElementById('resultsBody');
+    const filterTop = document.getElementById('onlyTop25').checked;
+
+    status.textContent = 'Buscando precios en tiendas de España...';
+    table.classList.add('hidden');
+    tbody.innerHTML = '';
+
+    try {
+      const response = await fetch('https://google.serper.dev/shopping', {
+        method: 'POST',
+        headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q: q, gl: 'es', hl: 'es', num: 40 })
+      });
+
+      const data = await response.json();
+      let items = data.shopping || [];
+
+      if (filterTop) {
+        items = items.filter(item => {
+          const source = (item.source || '').toLowerCase();
+          return TOP_25_TIENDAS.some(tienda => source.includes(tienda));
+        });
+      }
+
+      items.sort((a, b) => parsePrice(a.price) - parsePrice(b.price));
+
+      if (items.length === 0) {
+        status.textContent = 'No se encontraron ofertas con ese filtro. Prueba desmarcando el filtro de Top 25.';
+        return;
+      }
+
+      status.textContent = `Se encontraron ${items.length} ofertas ordenadas de más barata a más cara:`;
+      
+      items.forEach((item, index) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>
+            <strong>${item.source}</strong>
+            ${index === 0 ? '<br><span class="badge top-badge">Más barato</span>' : ''}
+          </td>
+          <td>${item.title}</td>
+          <td class="price">${item.price}</td>
+          <td><a href="${item.link}" target="_blank" rel="noopener">Ver oferta ↗</a></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      table.classList.remove('hidden');
+    } catch (err) {
+      status.textContent = 'Error al consultar la API. Revisa tu clave o conexión.';
+    }
+  }
+
+  window.onload = () => {
+    const saved = localStorage.getItem('serper_api_key');
+    if (!saved) document.getElementById('apiBox').classList.remove('hidden');
+  };
+</script>
+</body>
+</html>
