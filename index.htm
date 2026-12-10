@@ -5,55 +5,345 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monitor de Precios España</title>
   <style>
-    :root { --primary: #06402b; --accent: #008080; --bg: #f4f6f8; --card: #ffffff; }
-    body { font-family: system-ui, sans-serif; background: var(--bg); color: #1f2937; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
-    h1 { color: var(--primary); margin-bottom: 0.25rem; }
+    :root { --primary: #06402b; --accent: #008080; --danger: #dc2626; --bg: #f4f6f8; --card: #ffffff; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #1f2937; max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 0.5rem; }
+    h1 { color: var(--primary); margin: 0; font-size: 1.6rem; }
     .meta { color: #64748b; font-size: 0.9rem; margin-bottom: 1.5rem; }
-    .card { background: var(--card); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    .card h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem; }
+    .toolbar { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    button { background: var(--accent); color: white; border: none; padding: 0.55rem 1rem; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+    button:hover { opacity: 0.9; }
+    .btn-sec { background: #475569; }
+    .btn-dark { background: var(--primary); }
+    .btn-danger { background: var(--danger); padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+    .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.82rem; }
+    .card { background: var(--card); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .card h2 { margin-top: 0; font-size: 1.15rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; }
     table { width: 100%; border-collapse: collapse; }
     td { padding: 0.65rem 0.5rem; border-bottom: 1px solid #f1f5f9; }
     .best { background: #dcfce7; color: #15803d; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; margin-left: 0.5rem; }
     .price { font-weight: 700; font-size: 1.05rem; text-align: right; }
     .na { color: #94a3b8; font-style: italic; }
+    .hidden { display: none; }
+    .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+    @media (max-width: 600px) { .grid-form { grid-template-columns: 1fr; } }
+    input, select { width: 100%; box-sizing: border-box; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; }
+    .url-item { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; background: #f8fafc; padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid #e2e8f0; }
+    .url-item span { flex: 1; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status-msg { padding: 0.75rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.9rem; font-weight: 500; background: #e0f2fe; color: #0369a1; }
   </style>
 </head>
 <body>
 
-  <h1>Monitor de Precios (GitHub Actions)</h1>
+  <header>
+    <h1>Monitor de Precios España</h1>
+    <div class="toolbar">
+      <button class="btn-dark" onclick="togglePanel('adminPanel')">+ Gestionar Productos</button>
+      <button class="btn-sec" onclick="togglePanel('configPanel')">⚙️ Config GitHub</button>
+    </div>
+  </header>
   <div id="updated" class="meta">Cargando última actualización...</div>
+  <div id="globalStatus" class="status-msg hidden"></div>
+
+  <!-- PANEL DE CONFIGURACIÓN GITHUB -->
+  <div id="configPanel" class="card hidden">
+    <h2>Conexión con GitHub API</h2>
+    <p style="font-size:0.85rem; color:#475569; margin-top:0;">Estos datos se guardan solo en tu navegador (<code>localStorage</code>) para modificar <code>productos.json</code>.</p>
+    <div class="grid-form">
+      <div>
+        <label style="font-size:0.8rem; font-weight:600;">Usuario / Owner</label>
+        <input type="text" id="ghOwner" placeholder="Ej: jluislopez">
+      </div>
+      <div>
+        <label style="font-size:0.8rem; font-weight:600;">Nombre del Repositorio</label>
+        <input type="text" id="ghRepo" placeholder="Ej: comparador-precios">
+      </div>
+      <div>
+        <label style="font-size:0.8rem; font-weight:600;">Rama (Branch)</label>
+        <input type="text" id="ghBranch" value="main">
+      </div>
+      <div>
+        <label style="font-size:0.8rem; font-weight:600;">Personal Access Token (PAT)</label>
+        <input type="password" id="ghToken" placeholder="github_pat_...">
+      </div>
+    </div>
+    <button onclick="saveGhConfig()">Guardar Configuración</button>
+  </div>
+
+  <!-- PANEL DE GESTIÓN DE PRODUCTOS -->
+  <div id="adminPanel" class="card hidden">
+    <h2>
+      <span>Editar Lista de Seguimiento</span>
+      <div>
+        <button class="btn-sec btn-sm" onclick="triggerWorkflow()" title="Ejecutar scraper.py ahora">▶ Lanzar Rastreo Ahora</button>
+        <button class="btn-dark btn-sm" onclick="saveProductsToGithub()">💾 Guardar en GitHub</button>
+      </div>
+    </h2>
+
+    <!-- Añadir nuevo producto -->
+    <div style="background:#f1f5f9; padding:0.9rem; border-radius:6px; margin-bottom:1.25rem;">
+      <strong style="display:block; margin-bottom:0.5rem; font-size:0.9rem;">Añadir nuevo producto</strong>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <input type="text" id="newProdName" placeholder="Nombre del producto (Ej: Nintendo Switch OLED)" style="flex:1; min-width:220px;">
+        <button onclick="addProduct()">Añadir Producto</button>
+      </div>
+    </div>
+
+    <!-- Listado editable -->
+    <div id="editorList"></div>
+  </div>
+
+  <!-- VISTA PÚBLICA DE PRECIOS -->
   <div id="container"></div>
 
   <script>
-    fetch('./precios.json?t=' + Date.now())
-      .then(res => res.json())
-      .then(data => {
-        document.getElementById('updated').textContent = 'Último rastreo: ' + data.actualizado;
-        const container = document.getElementById('container');
+    const TIENDAS_SUGERIDAS = [
+      "Amazon", "PcComponentes", "MediaMarkt", "El Corte Inglés", "Carrefour",
+      "Fnac", "Miravia", "AliExpress", "eBay", "Alcampo", "Eroski", "Coolmod",
+      "Neobyte", "Life Informàtica", "Aussar", "Worten", "Leroy Merlin", "Ikea",
+      "Conforama", "Tien21", "Milar", "Decathlon", "Sprinter", "Zalando", "LDLC"
+    ];
 
-        data.productos.forEach(prod => {
-          const card = document.createElement('div');
-          card.className = 'card';
-          
-          let rows = prod.ofertas.map((o, idx) => {
-            const esMejor = idx === 0 && o.precio !== null;
-            const precioTxt = o.precio !== null ? `${o.precio.toFixed(2)} €` : '<span class="na">Sin stock / Bloqueado</span>';
-            return `
-              <tr>
-                <td><strong>${o.tienda}</strong> ${esMejor ? '<span class="best">MÁS BARATO</span>' : ''}</td>
-                <td class="price">${precioTxt}</td>
-                <td style="text-align:right; width:90px;"><a href="${o.url}" target="_blank" rel="noopener">Abrir ↗</a></td>
-              </tr>
-            `;
-          }).join('');
+    let productosData = [];
+    let currentFileSha = null;
 
-          card.innerHTML = `<h2>${prod.nombre}</h2><table><tbody>${rows}</tbody></table>`;
-          container.appendChild(card);
+    function showStatus(msg, isError = false) {
+      const el = document.getElementById('globalStatus');
+      el.textContent = msg;
+      el.style.background = isError ? '#fee2e2' : '#e0f2fe';
+      el.style.color = isError ? '#b91c1c' : '#0369a1';
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 6000);
+    }
+
+    function togglePanel(id) {
+      const panel = document.getElementById(id);
+      panel.classList.toggle('hidden');
+      if (id === 'adminPanel' && !panel.classList.contains('hidden')) {
+        loadProductsForEdit();
+      }
+    }
+
+    function getGhConfig() {
+      return {
+        owner: localStorage.getItem('gh_owner') || '',
+        repo: localStorage.getItem('gh_repo') || '',
+        branch: localStorage.getItem('gh_branch') || 'main',
+        token: localStorage.getItem('gh_token') || ''
+      };
+    }
+
+    function saveGhConfig() {
+      localStorage.setItem('gh_owner', document.getElementById('ghOwner').value.trim());
+      localStorage.setItem('gh_repo', document.getElementById('ghRepo').value.trim());
+      localStorage.setItem('gh_branch', document.getElementById('ghBranch').value.trim() || 'main');
+      localStorage.setItem('gh_token', document.getElementById('ghToken').value.trim());
+      document.getElementById('configPanel').classList.add('hidden');
+      showStatus('Configuración de GitHub guardada en este navegador.');
+    }
+
+    // Codificación/Decodificación UTF-8 segura para Base64 de GitHub API
+    function utf8ToB64(str) {
+      return btoa(unescape(encodeURIComponent(str)));
+    }
+    function b64ToUtf8(str) {
+      return decodeURIComponent(escape(atob(str)));
+    }
+
+    async function loadProductsForEdit() {
+      const cfg = getGhConfig();
+      if (!cfg.owner || !cfg.repo || !cfg.token) {
+        document.getElementById('configPanel').classList.remove('hidden');
+        showStatus('Configura primero tu usuario, repositorio y Token de GitHub.', true);
+        return;
+      }
+
+      try {
+        const res = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/productos.json?ref=${cfg.branch}`, {
+          headers: {
+            'Authorization': `Bearer ${cfg.token}`,
+            'Accept': 'application/vnd.github+json'
+          },
+          cache: 'no-store'
         });
-      })
-      .catch(() => {
-        document.getElementById('updated').textContent = 'Aún no se ha generado precios.json. Ejecuta el workflow en GitHub Actions.';
+
+        if (!res.ok) throw new Error('No se pudo leer productos.json desde GitHub');
+        const data = await res.json();
+        currentFileSha = data.sha;
+        productosData = JSON.parse(b64ToUtf8(data.content));
+        renderEditor();
+      } catch (err) {
+        showStatus('Error cargando productos.json: ' + err.message, true);
+      }
+    }
+
+    function renderEditor() {
+      const container = document.getElementById('editorList');
+      container.innerHTML = '';
+
+      productosData.forEach((prod, pIdx) => {
+        const div = document.createElement('div');
+        div.style.border = '1px solid #cbd5e1';
+        div.style.borderRadius = '6px';
+        div.style.padding = '0.85rem';
+        div.style.marginBottom = '0.85rem';
+
+        const optionsHtml = TIENDAS_SUGERIDAS.map(t => `<option value="${t}">${t}</option>`).join('');
+
+        const urlsHtml = prod.urls.map((u, uIdx) => `
+          <div class="url-item">
+            <strong>${u.tienda}:</strong>
+            <span><a href="${u.url}" target="_blank">${u.url}</a></span>
+            <button class="btn-danger" onclick="removeUrl(${pIdx}, ${uIdx})">✕</button>
+          </div>
+        `).join('');
+
+        div.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem;">
+            <strong>${prod.nombre} <small style="color:#64748b;">(${prod.id})</small></strong>
+            <button class="btn-danger" onclick="removeProduct(${pIdx})">Eliminar producto</button>
+          </div>
+          ${urlsHtml}
+          <div style="display:flex; gap:0.4rem; margin-top:0.6rem; flex-wrap:wrap;">
+            <select id="tienda_${pIdx}" style="width:160px;">${optionsHtml}</select>
+            <input type="url" id="url_${pIdx}" placeholder="https://www.amazon.es/dp/..." style="flex:1; min-width:200px;">
+            <button class="btn-sm" onclick="addUrl(${pIdx})">+ Añadir URL</button>
+          </div>
+        `;
+        container.appendChild(div);
       });
+    }
+
+    function addProduct() {
+      const nameInput = document.getElementById('newProdName');
+      const nombre = nameInput.value.trim();
+      if (!nombre) return;
+      const id = nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-');
+      productosData.push({ id, nombre, urls: [] });
+      nameInput.value = '';
+      renderEditor();
+    }
+
+    function removeProduct(pIdx) {
+      productosData.splice(pIdx, 1);
+      renderEditor();
+    }
+
+    function addUrl(pIdx) {
+      const tienda = document.getElementById(`tienda_${pIdx}`).value;
+      const urlInput = document.getElementById(`url_${pIdx}`);
+      const url = urlInput.value.trim();
+      if (!url) return;
+      productosData[pIdx].urls.push({ tienda, url });
+      renderEditor();
+    }
+
+    function removeUrl(pIdx, uIdx) {
+      productosData[pIdx].urls.splice(uIdx, 1);
+      renderEditor();
+    }
+
+    async function saveProductsToGithub() {
+      const cfg = getGhConfig();
+      if (!cfg.token || !currentFileSha) {
+        showStatus('Falta configuración o SHA del archivo.', true);
+        return;
+      }
+
+      try {
+        showStatus('Guardando cambios en GitHub...');
+        const contentB64 = utf8ToB64(JSON.stringify(productosData, null, 2));
+
+        const res = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/productos.json`, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${cfg.token}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            message: 'Actualizar productos.json desde interfaz web',
+            content: contentB64,
+            sha: currentFileSha,
+            branch: cfg.branch
+          })
+        });
+
+        if (!res.ok) throw new Error('Error HTTP ' + res.status);
+        const result = await res.json();
+        currentFileSha = result.content.sha;
+        showStatus('✅ Guardado en GitHub. Pulsa "Lanzar Rastreo Ahora" para actualizar precios.');
+      } catch (err) {
+        showStatus('Error al guardar en GitHub: ' + err.message, true);
+      }
+    }
+
+    async function triggerWorkflow() {
+      const cfg = getGhConfig();
+      if (!cfg.token) return;
+      try {
+        showStatus('Iniciando GitHub Action...');
+        const res = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/workflows/scraper.yml/dispatches`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${cfg.token}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ ref: cfg.branch })
+        });
+        if (res.status === 204) {
+          showStatus('🚀 Rastreo iniciado en GitHub Actions. Recarga en ~1-2 minutos.');
+        } else {
+          throw new Error('Verifica que el Token tenga permiso Actions: Read and write');
+        }
+      } catch (err) {
+        showStatus(err.message, true);
+      }
+    }
+
+    // Cargar vista pública de precios.json
+    function loadPublicPrices() {
+      fetch('./precios.json?t=' + Date.now())
+        .then(res => res.json())
+        .then(data => {
+          document.getElementById('updated').textContent = 'Último rastreo: ' + data.actualizado;
+          const container = document.getElementById('container');
+          container.innerHTML = '';
+
+          data.productos.forEach(prod => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            
+            let rows = prod.ofertas.map((o, idx) => {
+              const esMejor = idx === 0 && o.precio !== null;
+              const precioTxt = o.precio !== null ? `${o.precio.toFixed(2)} €` : '<span class="na">Sin stock / Bloqueado</span>';
+              return `
+                <tr>
+                  <td><strong>${o.tienda}</strong> ${esMejor ? '<span class="best">MÁS BARATO</span>' : ''}</td>
+                  <td class="price">${precioTxt}</td>
+                  <td style="text-align:right; width:90px;"><a href="${o.url}" target="_blank" rel="noopener">Abrir ↗</a></td>
+                </tr>
+              `;
+            }).join('');
+
+            card.innerHTML = `<h2>${prod.nombre}</h2><table><tbody>${rows}</tbody></table>`;
+            container.appendChild(card);
+          });
+        })
+        .catch(() => {
+          document.getElementById('updated').textContent = 'Aún no se ha generado precios.json.';
+        });
+    }
+
+    window.onload = () => {
+      const cfg = getGhConfig();
+      if (cfg.owner) document.getElementById('ghOwner').value = cfg.owner;
+      if (cfg.repo) document.getElementById('ghRepo').value = cfg.repo;
+      if (cfg.branch) document.getElementById('ghBranch').value = cfg.branch;
+      if (cfg.token) document.getElementById('ghToken').value = cfg.token;
+      loadPublicPrices();
+    };
   </script>
 </body>
 </html>
